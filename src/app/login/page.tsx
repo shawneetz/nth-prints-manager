@@ -3,10 +3,12 @@
  */
 
 import type { Metadata } from "next";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { ActionForm, type ActionResult } from "@/components/action-form";
 import { localMode, requireTailnet, signIn } from "@/lib/auth";
 import { underLimit } from "@/lib/cache";
+import logo from "@/images/logo.svg";
 
 export const metadata: Metadata = { title: "Partner sign in", robots: { index: false } };
 
@@ -31,7 +33,7 @@ export default async function Login() {
   await requireTailnet();
   return (
     <main className="mx-auto max-w-sm px-5 py-20">
-      <p className="font-display text-xl font-bold">nth prints</p>
+      <Image src={logo} alt="nth prints" loading="eager" className="w-40" />
       <h1 className="mb-6 mt-10 text-3xl">Partner sign in</h1>
       <ActionForm action={login} submit="Sign in">
         <div className="space-y-4">

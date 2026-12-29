@@ -10,6 +10,7 @@
 - Turned off the agent text Next.js generates
 - Cleaned up the code: clear variable names, consistent formatting, simple comments in every file
 - Re-tested everything after the cleanup
+- Used the brand logo for the browser tab icon, phone icon and page headers
 
 ### To do
 - Supabase: turn off public sign-ups and add the partner logins

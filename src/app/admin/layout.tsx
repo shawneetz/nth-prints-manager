@@ -3,8 +3,10 @@
  */
 
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import logoReversed from "@/images/logo-reversed.svg";
 import { requirePartner, signOut } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -30,8 +32,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <>
       <header className="bg-graphite text-cream">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-5 py-2">
-          <Link href="/admin" className="py-2 font-display font-bold">
-            nth prints
+          <Link href="/admin" className="py-2">
+            <Image src={logoReversed} alt="nth prints" loading="eager" className="w-32" />
           </Link>
           <nav
             className="order-last -mx-3 flex w-full overflow-x-auto text-sm font-semibold sm:order-none sm:w-auto"
