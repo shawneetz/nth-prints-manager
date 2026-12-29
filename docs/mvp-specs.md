@@ -1,6 +1,6 @@
 # NTH Prints MVP specs
 
-Built 30 December 2026. Setup steps are in the [README](../README.md).
+Built 30 December 2026.
 
 ## What it is for
 
