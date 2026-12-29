@@ -1,0 +1,167 @@
+/**
+ * private order page for one client
+ */
+
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SiteHeader } from "@/components/site";
+import { sql } from "@/lib/db";
+import { formatDate, formatPeso, today } from "@/lib/format";
+import { CLIENT_STEPS, clientProgress, type OrderSummary } from "@/lib/orders";
+import { roundToCents } from "@/lib/pricing";
+import type { Quote } from "@/lib/quotes";
+import { getSettings } from "@/lib/settings";
+import { Respond } from "./respond";
+
+export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
+
+/**
+ * shows the quote, payment details and progress
+ * the private code in the link is the only access check
+ */
+export default async function ClientOrder({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const [order] = await sql<OrderSummary[]>`select * from order_summary where token = ${token}`;
+  if (!order) notFound();
+  const [[quote], settings] = await Promise.all([
+    sql<Quote[]>`select * from quotes where order_id = ${order.id} order by version desc limit 1`,
+    getSettings(),
+  ]);
+  const isCancelled = order.stage === "cancelled";
+  const isExpired = quote?.status === "sent" && !!quote.valid_until && quote.valid_until < today();
+  const isOpen =
+    quote?.status === "sent" && !isExpired && !isCancelled && order.stage !== "delivered";
+  const completedSteps = clientProgress(order);
+  const downPaymentLeft = roundToCents(Math.max(0, order.required_dp - order.paid));
+
+  // first matching line is the current status
+  const headline = isCancelled
+    ? "This order was cancelled"
+    : !quote
+      ? "We are working on your quote"
+      : isOpen
+        ? "Your quote is ready"
+        : isExpired
+          ? "This quote has expired"
+          : quote.status === "changes_requested"
+            ? "We are updating your quote"
+            : downPaymentLeft > 0 && order.stage === "preparing"
+              ? "Quote approved. Next: down payment"
+              : order.stage === "delivered"
+                ? order.balance > 0
+                  ? "Delivered. Balance left to pay"
+                  : "Delivered. Thank you"
+                : order.stage === "ready"
+                  ? "Your order is ready"
+                  : order.stage === "preparing"
+                    ? order.design === "pending"
+                      ? "We are preparing your design"
+                      : "You are in the print queue"
+                    : "We are printing your order";
+
+  return (
+    <>
+      <SiteHeader showQuoteButton={false} />
+      <main className="mx-auto max-w-xl space-y-6 px-5 pb-20 pt-4">
+        <div>
+          <p className="spec">
+            {order.code} · {order.name}
+          </p>
+          <h1 className="mt-2 text-3xl sm:text-4xl">{headline}</h1>
+          {isExpired && <p className="mt-3">Message us and we will send a new one.</p>}
+          {quote?.status === "changes_requested" && (
+            <p className="mt-3">You asked: “{quote.client_message}”</p>
+          )}
+          {order.due_date && completedSteps >= 1 && completedSteps < 4 && !isCancelled && (
+            <p className="mt-3 text-muted">Target date: {formatDate(order.due_date)}</p>
+          )}
+        </div>
+
+        {completedSteps > 0 && !isCancelled && (
+          <section className="rounded-block bg-graphite p-7 text-cream" aria-label="Order progress">
+            <ol className="flex flex-col-reverse gap-3">
+              {CLIENT_STEPS.map((step, stepIndex) => (
+                <li key={step} className="grid grid-cols-[1fr_auto] items-center gap-4">
+                  <span aria-hidden className="h-3 rounded-full bg-cream/15">
+                    {stepIndex < completedSteps && (
+                      <span
+                        className="layer block h-full rounded-full bg-cream"
+                        style={{ animationDelay: `${stepIndex * 90}ms` }}
+                      />
+                    )}
+                  </span>
+                  <span
+                    className={`w-44 text-sm ${stepIndex < completedSteps ? "font-semibold" : "text-cream/65"}`}
+                  >
+                    {step}
+                    <span className="sr-only">
+                      {stepIndex < completedSteps ? ", done" : ", not yet"}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {quote && !isCancelled && (
+          <section className="card" aria-labelledby="quote">
+            <h2 id="quote" className="text-lg">
+              Quote <span className="spec">V{quote.version}</span>
+            </h2>
+            <ul className="mt-4 divide-y-2 divide-cream">
+              {quote.items.map((item, itemIndex) => (
+                <li key={itemIndex} className="flex justify-between gap-4 py-3">
+                  <span>
+                    {item.product}
+                    <span className="block text-sm text-muted">
+                      {item.quantity} × {formatPeso(item.unitPrice)}
+                    </span>
+                  </span>
+                  <span className="font-semibold">
+                    {formatPeso(roundToCents(item.quantity * item.unitPrice))}
+                  </span>
+                </li>
+              ))}
+              {quote.extra_charge > 0 && (
+                <li className="flex justify-between py-3">
+                  <span>Finishing and extras</span>
+                  <span className="font-semibold">{formatPeso(quote.extra_charge)}</span>
+                </li>
+              )}
+              <li className="flex items-center justify-between py-3 font-semibold">
+                Total<span className="price !text-lg">{formatPeso(quote.amount)}</span>
+              </li>
+            </ul>
+            <p className="text-sm">
+              {Math.round(quote.dp_rate * 100)}% down payment before we print:{" "}
+              <strong>{formatPeso(roundToCents(quote.amount * quote.dp_rate))}</strong>
+            </p>
+            {quote.note && <p className="mt-3 whitespace-pre-line text-sm">{quote.note}</p>}
+            {isOpen && quote.valid_until && (
+              <p className="mt-3 text-sm text-muted">Good until {formatDate(quote.valid_until)}.</p>
+            )}
+          </section>
+        )}
+        {isOpen && <Respond token={token} quoteId={quote.id} />}
+
+        {order.quote_id && !isCancelled && order.balance > 0 && (
+          <section className="card" aria-labelledby="pay">
+            <h2 id="pay" className="text-lg">
+              {downPaymentLeft > 0
+                ? `Pay ${formatPeso(downPaymentLeft)} to start`
+                : `${formatPeso(order.balance)} left to pay`}
+            </h2>
+            <p className="mt-3 whitespace-pre-line">
+              {settings.paymentDetails || "We will send the payment details in our chat."}
+            </p>
+            <p className="mt-3 text-sm text-muted">
+              Send us your receipt in chat. This page updates once we confirm it. Paid so far:{" "}
+              {formatPeso(order.paid)}.
+            </p>
+          </section>
+        )}
+      </main>
+    </>
+  );
+}

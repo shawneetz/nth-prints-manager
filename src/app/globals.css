@@ -1,0 +1,101 @@
+/* brand colours, fonts and shared styles */
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #f6efe3;
+  --color-deep: #ebe1cf;
+  --color-graphite: #26282c;
+  --color-muted: #66625b;
+  --color-amber: #f2a33a;
+  --color-amber-ink: #3a2405;
+  --color-blush: #f2a7a0;
+  --color-blush-ink: #5a1f1a;
+  --color-mint: #9ed3b8;
+  --color-mint-ink: #173d2c;
+  --font-display: var(--font-unbounded), "Archivo Black", sans-serif;
+  --font-sans: var(--font-work), sans-serif;
+  --font-mono: var(--font-space), monospace;
+  --radius-card: 16px;
+  --radius-block: 32px;
+}
+
+@layer base {
+  body {
+    @apply bg-cream font-sans text-graphite antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold text-balance;
+    letter-spacing: -0.02em;
+  }
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-graphite);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-mint);
+    color: var(--color-mint-ink);
+  }
+}
+
+@layer components {
+  /* amber is only for prices and order buttons */
+  .btn-order {
+    @apply inline-flex min-h-12 items-center justify-center rounded-full bg-amber px-6 font-display text-sm font-semibold text-amber-ink hover:bg-[#e8962a];
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full bg-graphite px-5 text-sm font-semibold text-cream hover:bg-black;
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full border-2 border-graphite px-5 text-sm font-semibold hover:bg-deep;
+  }
+  .price {
+    @apply inline-flex items-center rounded-full bg-amber px-3 py-1 font-display text-sm font-semibold text-amber-ink;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold;
+  }
+  .card {
+    @apply rounded-card bg-deep p-5;
+  }
+  .field {
+    @apply w-full rounded-xl border-2 border-graphite/40 bg-cream px-3 py-2.5 text-base focus:border-graphite focus:outline-none;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold;
+  }
+  .hint {
+    @apply font-normal text-muted;
+  }
+  .spec {
+    @apply font-mono text-xs text-muted;
+  }
+  .error {
+    @apply rounded-xl bg-blush px-3 py-2 text-sm font-medium text-blush-ink;
+  }
+}
+
+@keyframes lay {
+  from {
+    transform: scaleX(0);
+  }
+}
+.layer {
+  transform-origin: left;
+  animation: lay 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    animation: none;
+  }
+}
