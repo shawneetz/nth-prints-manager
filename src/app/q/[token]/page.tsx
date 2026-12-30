@@ -146,7 +146,17 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
             )}
           </section>
         )}
-        {isOpen && <Respond token={token} quoteId={quote.id} />}
+        {isOpen && (
+          <Respond
+            key={quote.id}
+            token={token}
+            quoteId={quote.id}
+            amount={quote.amount}
+            amountToStart={roundToCents(
+              Math.max(0, roundToCents(quote.amount * quote.dp_rate) - order.paid),
+            )}
+          />
+        )}
 
         {paymentOnHold && (
           <section className="card" aria-labelledby="pay">

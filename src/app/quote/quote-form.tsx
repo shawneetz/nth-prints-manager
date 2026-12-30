@@ -11,6 +11,19 @@ type Errors = Record<string, string>;
 const Optional = () => <span className="hint"> (optional)</span>;
 
 /**
+ * error message under a field
+ * kept outside the form so typing does not make screen readers repeat it
+ */
+function FieldError({ name, errors }: { name: string; errors: Errors }) {
+  if (!errors[name]) return null;
+  return (
+    <p id={`${name}-error`} role="alert" className="error mt-2">
+      {errors[name]}
+    </p>
+  );
+}
+
+/**
  * sends the form to /api/quote and shows errors beside each field
  * replaced by a thank you message once sent
  */
@@ -47,6 +60,14 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
     (firstField as HTMLElement | undefined)?.focus();
   }
 
+  // removes the error of a field once its answer is edited
+  function clearFieldError(event: React.FormEvent<HTMLFormElement>) {
+    const { name } = event.target as HTMLInputElement;
+    if (!errors[name]) return;
+    const { [name]: _fixedError, ...otherErrors } = errors;
+    setErrors(otherErrors);
+  }
+
   // shared input settings, links each field to its error message
   const getFieldProps = (name: string) => ({
     id: name,
@@ -54,12 +75,6 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
     "aria-invalid": !!errors[name],
     "aria-describedby": errors[name] ? `${name}-error` : undefined,
   });
-  const FieldError = ({ name }: { name: string }) =>
-    errors[name] ? (
-      <p id={`${name}-error`} role="alert" className="error mt-2">
-        {errors[name]}
-      </p>
-    ) : null;
 
   if (state === "sent")
     return (
@@ -78,7 +93,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
     );
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form onSubmit={submit} onChange={clearFieldError} noValidate className="space-y-6">
       <div>
         <h1 className="text-3xl sm:text-4xl">Get a quote</h1>
         <p className="mt-3 text-muted">Tell us what you need. No payment now.</p>
@@ -109,7 +124,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           className="field"
           placeholder="Tissue box with a beach design and a name on top"
         />
-        <FieldError name="description" />
+        <FieldError name="description" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="files">
@@ -124,7 +139,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           className="field file:mr-3 file:rounded-full file:border-0 file:bg-graphite file:px-4 file:py-2 file:text-sm file:font-semibold file:text-cream"
         />
         <p className="mt-1.5 text-sm text-muted">Up to 3 files, 20 MB each.</p>
-        <FieldError name="files" />
+        <FieldError name="files" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="quantity">
@@ -138,7 +153,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           defaultValue={1}
           className="field !w-32"
         />
-        <FieldError name="quantity" />
+        <FieldError name="quantity" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="details">
@@ -146,7 +161,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           <Optional />
         </label>
         <input {...getFieldProps("details")} className="field" />
-        <FieldError name="details" />
+        <FieldError name="details" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="needed_by">
@@ -154,7 +169,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           <Optional />
         </label>
         <input {...getFieldProps("needed_by")} type="date" min={minDate} className="field !w-52" />
-        <FieldError name="needed_by" />
+        <FieldError name="needed_by" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="delivery">
@@ -171,7 +186,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           Your name
         </label>
         <input {...getFieldProps("name")} autoComplete="name" className="field" />
-        <FieldError name="name" />
+        <FieldError name="name" errors={errors} />
       </div>
       <div>
         <label className="label" htmlFor="contact">
@@ -184,9 +199,9 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           className="field"
           placeholder="Facebook name, mobile number or email"
         />
-        <FieldError name="contact" />
+        <FieldError name="contact" errors={errors} />
       </div>
-      <FieldError name="form" />
+      <FieldError name="form" errors={errors} />
       <button className="btn-order w-full" disabled={state === "sending"}>
         {state === "sending" ? "Sending…" : "Send request"}
       </button>

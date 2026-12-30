@@ -4,12 +4,30 @@
 
 "use client";
 import { useState, useTransition } from "react";
+import { formatPeso } from "@/lib/format";
 import { clientApprove, clientRequestChanges } from "./actions";
 
 /**
- * switches between the two buttons and the changes message box
+ * moves the focus to the question so screen readers read it
  */
-export function Respond({ token, quoteId }: { token: string; quoteId: number }) {
+const focusOnShow = (element: HTMLElement | null) => element?.focus();
+
+/**
+ * switches between the two buttons, the approve question and the changes message box
+ * amountToStart is what is left of the down payment
+ */
+export function Respond({
+  token,
+  quoteId,
+  amount,
+  amountToStart,
+}: {
+  token: string;
+  quoteId: number;
+  amount: number;
+  amountToStart: number;
+}) {
+  const [isConfirming, setConfirming] = useState(false);
   const [isAskingForChanges, setAsking] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -61,16 +79,40 @@ export function Respond({ token, quoteId }: { token: string; quoteId: number }) 
             </button>
           </div>
         </>
+      ) : isConfirming ? (
+        <div className="card" role="group" aria-labelledby="confirm">
+          <p id="confirm" ref={focusOnShow} tabIndex={-1} className="outline-none">
+            <strong className="block text-lg">Approve {formatPeso(amount)}?</strong>
+            {amountToStart > 0
+              ? `You will pay ${formatPeso(amountToStart)} to start.`
+              : "No down payment is needed now."}
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <button
+              className="btn-order"
+              disabled={isSending}
+              onClick={() => runAction(() => clientApprove(token, quoteId))}
+            >
+              {isSending ? "Approving…" : "Yes, approve"}
+            </button>
+            <button
+              className="btn-quiet"
+              disabled={isSending}
+              onClick={() => {
+                setConfirming(false);
+                setError("");
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            className="btn-order"
-            disabled={isSending}
-            onClick={() => runAction(() => clientApprove(token, quoteId))}
-          >
-            {isSending ? "Approving…" : "Approve quote"}
+          <button className="btn-order" onClick={() => setConfirming(true)}>
+            Approve quote
           </button>
-          <button className="btn-quiet" disabled={isSending} onClick={() => setAsking(true)}>
+          <button className="btn-quiet" onClick={() => setAsking(true)}>
             Ask for changes
           </button>
         </div>
