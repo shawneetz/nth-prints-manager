@@ -13,11 +13,31 @@ Customers ask for a quote and approve it without going back and forth in chat. T
 | `/` | Everyone | All products on one page, with a family filter |
 | `/quote` | Everyone | Quote request form with up to 3 files, 20 MB each |
 | `/q/<private code>` | The client | See the quote, approve it or ask for changes, see what to pay, follow progress |
-| `/admin` | Partners | New requests, your next steps, who you are waiting on, money and split |
-| `/admin/orders` | Partners | Search every order, or add one that came through chat |
-| `/admin/orders/<id>` | Partners | Quote, payments, design, printing and delivery in one place |
-| `/admin/products` | Partners | Edit products, prices and photos |
-| `/admin/settings` | Partners | Filament prices, rates, markups, split, payment details |
+| `/admin` | Team | New requests, your next steps, who you are waiting on, money and split |
+| `/admin/orders` | Team | Search every order, or add one that came through chat |
+| `/admin/orders/<id>` | Team | Quote, payments, design, printing and delivery in one place |
+| `/admin/products` | Team | Edit products, prices and photos |
+| `/admin/filaments` | Team | Filament brands, variants and colors. Only the master can edit |
+| `/admin/settings` | Master | Filament prices, rates, markups, split, payment details |
+| `/admin/team` | Master | Add managers, change their password, turn their access on or off |
+
+## Roles
+
+There is one master, set by `MASTER_EMAIL` in the configuration. The app cannot change it. The master creates the managers.
+
+| | Master | Manager |
+|---|---|---|
+| Requests, orders, quotes, payments, production, products | Yes | Yes |
+| Income split on the Today page | Yes | Yes |
+| Refunds, quotes below the minimum price | Yes | No |
+| Filaments | Edit | View |
+| Settings, team | Yes | No |
+
+The server checks the role on every page and action, and turning off a manager works right away.
+
+## Filaments
+
+The list starts with PLA and PETG from Bambu Lab, SUNLU, eSUN and ELEGOO, copied once from their stores on 30 December 2026. Nothing is ticked at first. Packs and spool sizes with the same colors are left out. Colors marked "approx." were read from a photo or picked by name. The list is separate from the filament prices in Settings.
 
 ## How an order moves
 

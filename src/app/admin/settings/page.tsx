@@ -4,7 +4,7 @@
 
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
-import { requirePartner } from "@/lib/auth";
+import { requireMaster } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { saveSettings } from "../actions";
 
@@ -34,7 +34,7 @@ const NumberField = ({ name, label, value }: { name: string; label: string; valu
  * edits the rates, rules, profit split and payment details
  */
 export default async function SettingsPage() {
-  await requirePartner();
+  await requireMaster();
   const settings = await getSettings();
   const gridClasses = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
   return (

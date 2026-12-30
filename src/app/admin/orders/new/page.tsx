@@ -3,7 +3,7 @@
  */
 
 import type { Metadata } from "next";
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { NewOrderForm } from "./form";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Add order" };
  * loads the clients for the form
  */
 export default async function NewOrder() {
-  await requirePartner();
+  await requireStaff();
   const clients = await sql<
     { id: number; name: string }[]
   >`select id, name from clients order by name`;

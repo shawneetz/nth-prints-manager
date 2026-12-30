@@ -5,10 +5,17 @@
 
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { sql } from "./db";
+
+/**
+ * master can edit everything, manager runs the daily work
+ */
+export type Staff = { email: string; role: "master" | "manager" };
 
 /**
  * true when a Supabase project is connected
@@ -45,10 +52,18 @@ export async function supabaseAuth() {
 
 const LOCAL_COOKIE = "nth_local";
 /**
- * value stored in the trial login cookie, made from the password
+ * trial logins that have a password set
  */
-const localToken = () =>
-  createHmac("sha256", process.env.LOCAL_ADMIN_PASSWORD!).update("nth-local-login").digest("hex");
+const localLogins = () =>
+  [
+    { role: "master" as const, password: process.env.LOCAL_ADMIN_PASSWORD },
+    { role: "manager" as const, password: process.env.LOCAL_MANAGER_PASSWORD },
+  ].flatMap(({ role, password }) => (password ? [{ role, password }] : []));
+/**
+ * value stored in the trial login cookie, made from the role and password
+ */
+const localToken = (login: { role: string; password: string }) =>
+  createHmac("sha256", login.password).update(`nth-local-login:${login.role}`).digest("hex");
 /**
  * compares two secrets in constant time
  * hides how many characters matched
@@ -58,28 +73,37 @@ const isSameText = (firstText: string, secondText: string) => {
   return timingSafeEqual(hash(firstText), hash(secondText));
 };
 /**
- * only emails listed in ADMIN_EMAILS can open the back office
+ * there is only one master, set in the configuration so the app cannot change it
  */
-const isAdminEmail = (email: string) =>
-  (process.env.ADMIN_EMAILS ?? "")
-    .toLowerCase()
-    .split(",")
-    .map((adminEmail) => adminEmail.trim())
-    .filter(Boolean)
-    .includes(email.toLowerCase());
+export const isMasterEmail = (email: string) =>
+  Boolean(process.env.MASTER_EMAIL) &&
+  email.trim().toLowerCase() === process.env.MASTER_EMAIL!.trim().toLowerCase();
 
 /**
- * returns the signed-in partner, or null when signed out
+ * finds the role of a Supabase login
+ * read from the database every time, so turning off a manager works right away
  */
-async function currentPartner(): Promise<string | null> {
+async function findStaff(user: User | null): Promise<Staff | null> {
+  if (!user?.email || !user.email_confirmed_at) return null;
+  if (isMasterEmail(user.email)) return { email: user.email, role: "master" };
+  const [manager] = await sql<
+    { email: string }[]
+  >`select email from managers where user_id = ${user.id} and active`;
+  return manager ? { email: manager.email, role: "manager" } : null;
+}
+
+/**
+ * returns the signed-in person, or null when signed out
+ */
+async function currentStaff(): Promise<Staff | null> {
   if (usesSupabase()) {
     const { data } = await (await supabaseAuth()).auth.getUser();
-    return data.user?.email && isAdminEmail(data.user.email) ? data.user.email : null;
+    return findStaff(data.user);
   }
   if (!localMode()) return null;
-  return isSameText((await cookies()).get(LOCAL_COOKIE)?.value ?? "", localToken())
-    ? "local partner"
-    : null;
+  const savedToken = (await cookies()).get(LOCAL_COOKIE)?.value ?? "";
+  const login = localLogins().find((localLogin) => isSameText(savedToken, localToken(localLogin)));
+  return login ? { email: `local ${login.role}`, role: login.role } : null;
 }
 
 /**
@@ -93,25 +117,45 @@ export async function requireTailnet() {
 }
 
 /**
- * called first by every back office page and action
+ * called first by back office pages and actions that managers may use
  * sends signed-out visitors to the login page
  */
-export async function requirePartner() {
+export async function requireStaff() {
   await requireTailnet();
-  return (await currentPartner()) ?? redirect("/login");
+  return (await currentStaff()) ?? redirect("/login");
+}
+
+/**
+ * called first by pages and actions that only the master may use
+ * managers see a not found page
+ */
+export async function requireMaster() {
+  const staff = await requireStaff();
+  if (staff.role !== "master") notFound();
+  return staff;
 }
 
 /**
  * checks the login details and saves the session cookie
- * returns false when the details are wrong
+ * returns false when the details are wrong or the login has no role
  */
 export async function signIn(email: string, password: string) {
   if (usesSupabase()) {
-    if (!isAdminEmail(email)) return false;
-    return !(await (await supabaseAuth()).auth.signInWithPassword({ email, password })).error;
+    const { auth } = await supabaseAuth();
+    const { data, error } = await auth.signInWithPassword({ email, password });
+    if (error) return false;
+    if (await findStaff(data.user)) return true;
+    await auth.signOut({ scope: "local" });
+    return false;
   }
-  if (!localMode() || !isSameText(password, process.env.LOCAL_ADMIN_PASSWORD!)) return false;
-  (await cookies()).set(LOCAL_COOKIE, localToken(), { httpOnly: true, sameSite: "lax", path: "/" });
+  const login =
+    localMode() && localLogins().find((localLogin) => isSameText(password, localLogin.password));
+  if (!login) return false;
+  (await cookies()).set(LOCAL_COOKIE, localToken(login), {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+  });
   return true;
 }
 

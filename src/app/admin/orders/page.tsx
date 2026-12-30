@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderList } from "@/components/order-list";
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import type { OrderSummary } from "@/lib/orders";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Orders" };
  * lists the latest 200 orders with a search box
  */
 export default async function Orders({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requirePartner();
+  await requireStaff();
   const searchText = String((await searchParams).q ?? "").trim();
   // treats % and _ as normal text in the search
   const searchPattern = `%${searchText.replace(/[\\%_]/g, "\\$&")}%`;

@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import logoReversed from "@/images/logo-reversed.svg";
-import { requirePartner, signOut } from "@/lib/auth";
+import { requireStaff, signOut } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: { default: "Back office", template: "%s · Back office" },
@@ -25,9 +25,10 @@ async function logout() {
 
 /**
  * navigation shown on every back office page
+ * settings and team are only for the master
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requirePartner();
+  const isMaster = (await requireStaff()).role === "master";
   return (
     <>
       <header className="bg-graphite text-cream">
@@ -43,7 +44,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               ["/admin", "Today"],
               ["/admin/orders", "Orders"],
               ["/admin/products", "Products"],
-              ["/admin/settings", "Settings"],
+              ["/admin/filaments", "Filaments"],
+              ...(isMaster
+                ? [
+                    ["/admin/settings", "Settings"],
+                    ["/admin/team", "Team"],
+                  ]
+                : []),
             ].map(([href, label]) => (
               <Link key={href} href={href} className="rounded-full px-3 py-3 hover:underline">
                 {label}

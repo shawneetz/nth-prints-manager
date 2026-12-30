@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { OrderList } from "@/components/order-list";
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso } from "@/lib/format";
 import { nextAction, type OrderSummary } from "@/lib/orders";
@@ -33,7 +33,7 @@ type Request = {
  * shows new requests, next steps and money totals
  */
 export default async function Today() {
-  await requirePartner();
+  await requireStaff();
   const [requests, orders, clients, settings] = await Promise.all([
     sql<Request[]>`select * from requests where status = 'new' order by created_at`,
     sql<

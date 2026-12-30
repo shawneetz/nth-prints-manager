@@ -1,6 +1,6 @@
 /**
  * server actions for the back office
- * every action checks the partner login first
+ * every action checks the login and role first
  */
 
 "use server";
@@ -9,10 +9,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionResult } from "@/components/action-form";
-import { requirePartner } from "@/lib/auth";
+import { requireMaster, requireStaff } from "@/lib/auth";
 import { refreshProducts } from "@/lib/cache";
 import { sql } from "@/lib/db";
 import { addDays, today } from "@/lib/format";
+import { parseForm, positiveId, showProblem, textField } from "@/lib/forms";
 import { STAGES } from "@/lib/orders";
 import {
   calculateBaseCost,
@@ -26,10 +27,8 @@ import { getSettings } from "@/lib/settings";
 import { getExtension, PHOTO_TYPES, saveFile } from "@/lib/storage";
 
 /**
- * shared rules for form fields
+ * rules for order fields
  */
-const positiveId = z.coerce.number().int().positive();
-const textField = (maximumLength = 500) => z.string().trim().max(maximumLength);
 const optionalDate = z.union([z.literal("").transform(() => null), z.iso.date()]);
 const moneyField = z.coerce
   .number("Enter an amount.")
@@ -37,15 +36,6 @@ const moneyField = z.coerce
   .max(9_999_999);
 const DELIVERY = ["Not sure yet", "Pickup", "Courier", "Meet-up"] as const;
 
-/**
- * checks a submitted form against its rules
- */
-const parseForm = <T extends z.ZodType>(schema: T, formData: FormData) =>
-  schema.safeParse(Object.fromEntries(formData));
-/**
- * returns the first error message
- */
-const showProblem = (error: z.ZodError): ActionResult => ({ error: error.issues[0].message });
 /**
  * random code for the private client link, too long to guess
  */
@@ -93,7 +83,7 @@ const clientChoice = z.union([z.literal("new"), z.string().regex(/^\d+$/, "Pick 
  * turns a quote request into an order
  */
 export async function acceptRequest(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   const parsed = parseForm(
     z.object({
       id: positiveId,
@@ -128,7 +118,7 @@ export async function acceptRequest(formData: FormData): Promise<ActionResult> {
  * hides a request without deleting it
  */
 export async function declineRequest(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   await sql`update requests set status = 'declined' where id = ${positiveId.parse(formData.get("id"))} and status = 'new'`;
   revalidatePath("/admin");
   return { ok: "Declined" };
@@ -138,7 +128,7 @@ export async function declineRequest(formData: FormData): Promise<ActionResult> 
  * adds an order that came from chat
  */
 export async function createOrder(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   const parsed = parseForm(
     z.object({
       client: clientChoice,
@@ -180,9 +170,10 @@ const QuoteItemForm = z.object({
 /**
  * saves a new quote version and replaces the open one
  * costs are calculated again here because browser values can be changed
+ * only the master can go below the minimum price
  */
 export async function sendQuote(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  const staff = await requireStaff();
   const parsed = parseForm(
     z.object({
       order_id: positiveId,
@@ -208,10 +199,12 @@ export async function sendQuote(formData: FormData): Promise<ActionResult> {
   }));
   if (itemsWithCost.some((item) => item.baseCost <= 0))
     return { error: "Enter print hours or grams for every item, so your cost is counted." };
-  if (
-    !parsed.data.low_ok &&
-    itemsWithCost.some((item) => isBelowFloor(item.unitPrice, item.baseCost, settings))
-  )
+  const hasLowPrice = itemsWithCost.some((item) =>
+    isBelowFloor(item.unitPrice, item.baseCost, settings),
+  );
+  if (hasLowPrice && staff.role !== "master")
+    return { error: "A price is below the minimum. Only the master can send it." };
+  if (hasLowPrice && !parsed.data.low_ok)
     return { error: "A price is below your minimum. Tick the box to send it anyway." };
   const { amount, cost } = calculateQuoteTotals(
     itemsWithCost,
@@ -247,7 +240,7 @@ export async function sendQuote(formData: FormData): Promise<ActionResult> {
  * records an approval given in chat
  */
 export async function markApproved(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   const parsed = parseForm(z.object({ order_id: positiveId, quote_id: positiveId }), formData);
   if (!parsed.success) return showProblem(parsed.error);
   const wasApproved = await approveQuote(parsed.data.order_id, parsed.data.quote_id, "partner");
@@ -257,9 +250,10 @@ export async function markApproved(formData: FormData): Promise<ActionResult> {
 
 /**
  * saves a payment, refunds are stored as negative amounts
+ * only the master can record a refund
  */
 export async function addPayment(formData: FormData): Promise<ActionResult> {
-  const partner = await requirePartner();
+  const staff = await requireStaff();
   const parsed = parseForm(
     z.object({
       order_id: positiveId,
@@ -275,8 +269,10 @@ export async function addPayment(formData: FormData): Promise<ActionResult> {
     formData,
   );
   if (!parsed.success) return showProblem(parsed.error);
+  if (parsed.data.kind === "Refund" && staff.role !== "master")
+    return { error: "Only the master can record a refund." };
   const amount = roundToCents(parsed.data.amount) * (parsed.data.kind === "Refund" ? -1 : 1);
-  await sql`insert into payments ${sql({ ...parsed.data, amount, recorded_by: partner })}`;
+  await sql`insert into payments ${sql({ ...parsed.data, amount, recorded_by: staff.email })}`;
   revalidatePath(`/admin/orders/${parsed.data.order_id}`);
   return { ok: `${parsed.data.kind} recorded` };
 }
@@ -286,7 +282,7 @@ export async function addPayment(formData: FormData): Promise<ActionResult> {
  * the database refuses to start printing when requirements are missing
  */
 export async function updateProduction(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   const parsed = parseForm(
     z.object({
       order_id: positiveId,
@@ -322,7 +318,7 @@ export async function updateProduction(formData: FormData): Promise<ActionResult
  * adds or updates a product, then refreshes the public list
  */
 export async function saveProduct(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireStaff();
   const parsed = parseForm(
     z.object({
       id: z.union([z.literal(""), positiveId]),
@@ -364,9 +360,10 @@ export async function saveProduct(formData: FormData): Promise<ActionResult> {
 
 /**
  * saves the rates and rules, percentages are changed to decimals
+ * master only
  */
 export async function saveSettings(formData: FormData): Promise<ActionResult> {
-  await requirePartner();
+  await requireMaster();
   const currentSettings = await getSettings();
   const invalidLabels: string[] = [];
   // reads one number and remembers its label when invalid

@@ -2,7 +2,7 @@
  * serves files from private storage
  */
 
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { getExtension, loadFile, PHOTO_TYPES } from "@/lib/storage";
 
 /**
@@ -12,7 +12,7 @@ import { getExtension, loadFile, PHOTO_TYPES } from "@/lib/storage";
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join("/");
   const isPhoto = path.startsWith("photos/") && PHOTO_TYPES.includes(getExtension(path));
-  if (!isPhoto) await requirePartner();
+  if (!isPhoto) await requireStaff();
   const content = await loadFile(path);
   if (!content) return new Response("Not found", { status: 404 });
   const fileExtension = getExtension(path);

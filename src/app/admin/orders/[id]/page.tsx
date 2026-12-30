@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyLink } from "@/components/copy-link";
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
 import {
@@ -48,7 +48,7 @@ type Payment = {
  * shows the quotes, payments and production of one order
  */
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePartner();
+  const isMaster = (await requireStaff()).role === "master";
   const orderId = Number((await params).id);
   if (!Number.isInteger(orderId) || orderId < 1 || orderId > 2147483647) notFound();
   const [[order], quotes, payments, settings, [request]] = await Promise.all([
@@ -70,6 +70,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       key={latestQuote?.version ?? 0}
       orderId={order.id}
       settings={settings}
+      canGoBelowMinimum={isMaster}
       name={order.name}
       version={(latestQuote?.version ?? 0) + 1}
       start={latestQuote?.items ?? []}
@@ -241,7 +242,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     Type
                     <select name="kind" className="field mt-1.5 font-normal">
                       <option>Payment</option>
-                      <option>Refund</option>
+                      {isMaster && <option>Refund</option>}
                     </select>
                   </label>
                   <label className="label">

@@ -49,6 +49,7 @@ const toInput = (row: Row): ItemInput => ({
 export function QuoteBuilder({
   orderId,
   settings,
+  canGoBelowMinimum,
   start,
   startExtra,
   startPackaging,
@@ -57,6 +58,7 @@ export function QuoteBuilder({
 }: {
   orderId: number;
   settings: Settings;
+  canGoBelowMinimum: boolean;
   start: ItemInput[];
   startExtra: number;
   startPackaging: number;
@@ -251,7 +253,10 @@ export function QuoteBuilder({
             {totals.net < 0 ? "Loss" : "Net income"} {formatPeso(totals.net)}
           </span>
         </p>
-        {hasLowPrice && (
+        {hasLowPrice && !canGoBelowMinimum && (
+          <p className="error">A price is below the minimum. Only the master can send it.</p>
+        )}
+        {hasLowPrice && canGoBelowMinimum && (
           <label className="error flex items-center gap-2">
             <input type="checkbox" name="low_ok" className="size-5 accent-graphite" />
             Send it below our minimum anyway

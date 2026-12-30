@@ -1,5 +1,5 @@
 /**
- * partner sign in page
+ * back office sign in page
  */
 
 import type { Metadata } from "next";
@@ -10,7 +10,7 @@ import { localMode, requireTailnet, signIn } from "@/lib/auth";
 import { underLimit } from "@/lib/cache";
 import logo from "@/images/logo.svg";
 
-export const metadata: Metadata = { title: "Partner sign in", robots: { index: false } };
+export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 /**
  * limits tries per email, then signs in
@@ -34,7 +34,7 @@ export default async function Login() {
   return (
     <main className="mx-auto max-w-sm px-5 py-20">
       <Image src={logo} alt="nth prints" loading="eager" className="w-40" />
-      <h1 className="mb-6 mt-10 text-3xl">Partner sign in</h1>
+      <h1 className="mb-6 mt-10 text-3xl">Sign in</h1>
       <ActionForm action={login} submit="Sign in">
         <div className="space-y-4">
           {!localMode() && (

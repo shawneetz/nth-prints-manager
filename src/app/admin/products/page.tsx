@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { ProductArt } from "@/components/product-art";
-import { requirePartner } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import type { Product } from "@/lib/cache";
 import { sql } from "@/lib/db";
 import { formatPeso } from "@/lib/format";
@@ -124,7 +124,7 @@ function ProductFields({ p: product }: { p?: Product }) {
  * lists all products, also the hidden ones
  */
 export default async function Products() {
-  await requirePartner();
+  await requireStaff();
   const products = await sql<Product[]>`select * from products order by sort, id`;
   return (
     <>

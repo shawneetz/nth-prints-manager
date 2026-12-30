@@ -13,6 +13,7 @@ beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(readSqlFile("supabase/migrations/0001_init.sql"));
   await db.exec(readSqlFile("supabase/migrations/0002_seed.sql"));
+  await db.exec(readSqlFile("supabase/migrations/0003_roles_and_filaments.sql"));
 }, 60000);
 
 const queryFirstRow = async (query: string, parameters: unknown[] = []) =>
