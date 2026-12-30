@@ -5,10 +5,11 @@
 
 import { after } from "next/server";
 import { z } from "zod";
-import { underLimit } from "@/lib/cache";
+import { getProducts, underLimit } from "@/lib/cache";
 import { sql } from "@/lib/db";
 import { notifyNewRequest } from "@/lib/discord";
 import { today } from "@/lib/format";
+import { isReadyMade, MAXIMUM_QUANTITY } from "@/lib/products";
 import { getExtension, saveFile, UPLOAD_TYPES } from "@/lib/storage";
 
 const MEGABYTE = 1024 * 1024;
@@ -18,12 +19,12 @@ const textField = (maximumLength: number) =>
  * rules and error messages for each field
  */
 const QuoteRequestForm = z.object({
-  description: textField(2000).min(5, "Tell us what you want made."),
+  description: textField(2000).default(""), // may be empty for ready-made products, checked below
   quantity: z.coerce
     .number("Enter a number.")
     .int("Enter a whole number.")
     .min(1, "Enter at least 1.")
-    .max(10000, "Message us for orders this big."),
+    .max(MAXIMUM_QUANTITY, "Message us for orders this big."),
   name: textField(100).min(1, "Enter your name."),
   contact: textField(200).min(3, "Enter a way for us to reach you."),
   details: textField(500),
@@ -59,12 +60,22 @@ export async function POST(request: Request) {
   const parsed = QuoteRequestForm.safeParse(
     Object.fromEntries([...formData].filter(([, value]) => typeof value === "string")),
   );
-  if (!parsed.success)
-    return sendErrors(
-      Object.fromEntries(
-        parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+  const pickedProduct = (await getProducts()).find(
+    (product) => product.name === formData.get("product"),
+  );
+  const description = formData.get("description");
+  const needsDescription =
+    !isReadyMade(pickedProduct) && String(description ?? "").trim().length < 5;
+  // the short form has no description field, so the product was removed while it was open
+  if (needsDescription && description === null)
+    return sendErrors({ form: "This product is no longer available. Please pick another one." });
+  if (!parsed.success || needsDescription)
+    return sendErrors({
+      ...(needsDescription && { description: "Tell us what you want made." }),
+      ...Object.fromEntries(
+        (parsed.error?.issues ?? []).map((issue) => [String(issue.path[0]), issue.message]),
       ),
-    );
+    });
 
   const files = formData
     .getAll("files")

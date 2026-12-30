@@ -11,7 +11,7 @@ Customers ask for a quote and approve it without going back and forth in chat. T
 | Page | Who | What it does |
 |---|---|---|
 | `/` | Everyone | All products on one page, with a family filter |
-| `/quote` | Everyone | Quote request form with up to 3 files, 20 MB each |
+| `/quote` | Everyone | Quote request form with up to 3 files, 20 MB each. Picking a ready-made product shows its price and an estimate, and skips the description. Products in the Custom family still ask for it |
 | `/q/<private code>` | The client | See the quote, approve it or ask for changes, see what to pay, follow progress |
 | `/admin` | Team | New requests, your next steps, who you are waiting on, money and split |
 | `/admin/orders` | Team | Search every order, or add one that came through chat |

@@ -85,7 +85,9 @@ export default async function Today() {
                 <p className="font-semibold">
                   {request.name} <span className="font-normal text-muted">· {request.contact}</span>
                 </p>
-                <p className="mt-2 whitespace-pre-line break-words">{request.description}</p>
+                {request.description && (
+                  <p className="mt-2 whitespace-pre-line break-words">{request.description}</p>
+                )}
                 <p className="spec mt-2">
                   {[
                     request.product,

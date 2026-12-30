@@ -5,7 +5,11 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductArt } from "@/components/product-art";
 import { LayerLines, MessageLink } from "@/components/site";
+import type { Product } from "@/lib/cache";
+import { formatPeso } from "@/lib/format";
+import { describeEstimate, isReadyMade } from "@/lib/products";
 
 type Errors = Record<string, string>;
 const Optional = () => <span className="hint"> (optional)</span>;
@@ -25,12 +29,16 @@ function FieldError({ name, errors }: { name: string; errors: Errors }) {
 
 /**
  * sends the form to /api/quote and shows errors beside each field
+ * ready-made products get a shorter form without the description
  * replaced by a thank you message once sent
  */
-export function QuoteForm({ product, minDate }: { product: string; minDate: string }) {
+export function QuoteForm({ product, minDate }: { product?: Product; minDate: string }) {
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [contact, setContact] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const isShortForm = isReadyMade(product);
+  const estimate = product && describeEstimate(product, Number(quantity));
 
   // sends the answers and moves to the first field with an error
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -95,21 +103,115 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
       </div>
     );
 
+  // kept by key, so answers stay when the product is cleared and the order changes
+  const descriptionQuestion = (
+    <div key="description">
+      <label className="label" htmlFor="description">
+        What do you want made?
+      </label>
+      <textarea
+        {...getFieldProps("description")}
+        rows={4}
+        className="field"
+        placeholder="Tissue box with a beach design and a name on top"
+      />
+      <FieldError name="description" errors={errors} />
+    </div>
+  );
+  const filesQuestion = (
+    <div key="files">
+      <label className="label" htmlFor="files">
+        Photos or 3D files
+        <Optional />
+      </label>
+      <input
+        {...getFieldProps("files")}
+        type="file"
+        multiple
+        accept=".jpg,.jpeg,.png,.webp,.pdf,.zip,.stl,.3mf,.step,.stp,.obj"
+        className="field file:mr-3 file:rounded-full file:border-0 file:bg-graphite file:px-4 file:py-2 file:text-sm file:font-semibold file:text-cream"
+      />
+      <p className="mt-1.5 text-sm text-muted">Up to 3 files, 20 MB each.</p>
+      <FieldError name="files" errors={errors} />
+    </div>
+  );
+  const quantityQuestion = (
+    <div key="quantity">
+      <label className="label" htmlFor="quantity">
+        How many?
+      </label>
+      <input
+        {...getFieldProps("quantity")}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        value={quantity}
+        onChange={(event) => setQuantity(event.target.value)}
+        className="field !w-32"
+      />
+      {product && (
+        <p className="mt-1.5 text-sm text-muted" role="status">
+          {estimate ? (
+            <>
+              <strong className="text-graphite">{estimate}</strong>, before delivery. We confirm the
+              final price.
+            </>
+          ) : (
+            product.price === null && "We will reply with the price."
+          )}
+        </p>
+      )}
+      <FieldError name="quantity" errors={errors} />
+    </div>
+  );
+  const detailsQuestion = (
+    <div key="details">
+      <label className="label" htmlFor="details">
+        {isShortForm ? "Colour, size, names or notes" : "Colour, size or names to add"}
+        <Optional />
+      </label>
+      <input {...getFieldProps("details")} className="field" />
+      <FieldError name="details" errors={errors} />
+    </div>
+  );
+  const questions = isShortForm
+    ? [detailsQuestion, quantityQuestion, filesQuestion]
+    : [descriptionQuestion, filesQuestion, quantityQuestion, detailsQuestion];
+
   return (
     <form onSubmit={submit} onChange={clearFieldError} noValidate className="space-y-6">
       <div>
         <h1 className="text-3xl sm:text-4xl">Get a quote</h1>
-        <p className="mt-3 text-muted">Tell us what you need. No payment now.</p>
+        <p className="mt-3 text-muted">
+          {isShortForm
+            ? "Tell us your choices and we will confirm the price. No payment now."
+            : "Tell us what you need. No payment now."}
+        </p>
       </div>
       {product && (
-        <p className="card !py-3">
-          You picked <strong>{product}</strong>.{" "}
-          <Link href="/quote" className="underline">
-            Clear
-          </Link>
-        </p>
+        <div className="card flex items-center gap-4 !p-4">
+          <div className="w-24 shrink-0">
+            <ProductArt product={product} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base leading-snug">{product.name}</h2>
+            <p className="spec mt-1">{product.spec}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {product.price !== null && (
+                <span className="price">
+                  {product.price_from && "from "}
+                  {formatPeso(product.price)}
+                  {product.price_unit && ` / ${product.price_unit}`}
+                </span>
+              )}
+              <Link href="/quote" className="text-sm underline">
+                Ask for something else
+              </Link>
+            </p>
+          </div>
+        </div>
       )}
-      <input type="hidden" name="product" value={product} />
+      <input type="hidden" name="product" value={product?.name ?? ""} />
       <div hidden>
         <label>
           Website
@@ -117,55 +219,7 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
         </label>
       </div>
 
-      <div>
-        <label className="label" htmlFor="description">
-          What do you want made?
-        </label>
-        <textarea
-          {...getFieldProps("description")}
-          rows={4}
-          className="field"
-          placeholder="Tissue box with a beach design and a name on top"
-        />
-        <FieldError name="description" errors={errors} />
-      </div>
-      <div>
-        <label className="label" htmlFor="files">
-          Photos or 3D files
-          <Optional />
-        </label>
-        <input
-          {...getFieldProps("files")}
-          type="file"
-          multiple
-          accept=".jpg,.jpeg,.png,.webp,.pdf,.zip,.stl,.3mf,.step,.stp,.obj"
-          className="field file:mr-3 file:rounded-full file:border-0 file:bg-graphite file:px-4 file:py-2 file:text-sm file:font-semibold file:text-cream"
-        />
-        <p className="mt-1.5 text-sm text-muted">Up to 3 files, 20 MB each.</p>
-        <FieldError name="files" errors={errors} />
-      </div>
-      <div>
-        <label className="label" htmlFor="quantity">
-          How many?
-        </label>
-        <input
-          {...getFieldProps("quantity")}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          defaultValue={1}
-          className="field !w-32"
-        />
-        <FieldError name="quantity" errors={errors} />
-      </div>
-      <div>
-        <label className="label" htmlFor="details">
-          Colour, size or names to add
-          <Optional />
-        </label>
-        <input {...getFieldProps("details")} className="field" />
-        <FieldError name="details" errors={errors} />
-      </div>
+      {questions}
       <div>
         <label className="label" htmlFor="needed_by">
           When do you need it?
