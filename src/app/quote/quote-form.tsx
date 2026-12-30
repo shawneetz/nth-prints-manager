@@ -5,7 +5,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { LayerLines } from "@/components/site";
+import { LayerLines, MessageLink } from "@/components/site";
 
 type Errors = Record<string, string>;
 const Optional = () => <span className="hint"> (optional)</span>;
@@ -85,6 +85,9 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
           We will work out the price and reach you at{" "}
           <strong className="break-words">{contact}</strong>. You will get a private link to see and
           approve your quote.
+        </p>
+        <p className="mt-4">
+          Wrong contact or something to add? <MessageLink>Message us</MessageLink>.
         </p>
         <Link href="/" className="btn mt-6">
           Back to products
@@ -202,6 +205,11 @@ export function QuoteForm({ product, minDate }: { product: string; minDate: stri
         <FieldError name="contact" errors={errors} />
       </div>
       <FieldError name="form" errors={errors} />
+      {errors.form && (
+        <p className="text-sm">
+          Still not working? <MessageLink>Message us</MessageLink>.
+        </p>
+      )}
       <button className="btn-order w-full" disabled={state === "sending"}>
         {state === "sending" ? "Sending…" : "Send request"}
       </button>

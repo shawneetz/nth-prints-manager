@@ -4,7 +4,7 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SiteHeader } from "@/components/site";
+import { MessageLink, SiteFooter, SiteHeader } from "@/components/site";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
 import { CLIENT_STEPS, clientProgress, isPaymentOnHold, type OrderSummary } from "@/lib/orders";
@@ -71,7 +71,11 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
             {order.code} · {order.name}
           </p>
           <h1 className="mt-2 text-3xl sm:text-4xl">{headline}</h1>
-          {isExpired && <p className="mt-3">Message us and we will send a new one.</p>}
+          {isExpired && (
+            <p className="mt-3">
+              <MessageLink>Message us</MessageLink> and we will send a new one.
+            </p>
+          )}
           {quote?.status === "changes_requested" && (
             <p className="mt-3">You asked: “{quote.client_message}”</p>
           )}
@@ -185,12 +189,14 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
               {settings.paymentDetails || "We will send the payment details in our chat."}
             </p>
             <p className="mt-3 text-sm text-muted">
-              Send us your receipt in chat. This page updates once we confirm it. Paid so far:{" "}
-              {formatPeso(order.paid)}.
+              Send us your receipt in chat with your order code, {order.code}. This page updates
+              once we confirm it. Paid so far: {formatPeso(order.paid)}.
             </p>
+            <MessageLink className="btn mt-4">Open Messenger</MessageLink>
           </section>
         )}
       </main>
+      <SiteFooter />
     </>
   );
 }

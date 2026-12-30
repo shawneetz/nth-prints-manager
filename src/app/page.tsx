@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { Catalog } from "@/components/catalog";
-import { LayerLines, SiteHeader } from "@/components/site";
+import { LayerLines, SiteFooter, SiteHeader } from "@/components/site";
 import { getProducts } from "@/lib/cache";
 
 export const dynamic = "force-dynamic"; // reads the cached product list on every visit
@@ -75,6 +75,7 @@ export default async function Home() {
           </ol>
         </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

@@ -3,7 +3,7 @@
  */
 
 import Link from "next/link";
-import { SiteHeader } from "@/components/site";
+import { SiteFooter, SiteHeader } from "@/components/site";
 
 /**
  * also shown when a private link is wrong
@@ -19,6 +19,7 @@ export default function NotFound() {
           See products
         </Link>
       </main>
+      <SiteFooter />
     </>
   );
 }

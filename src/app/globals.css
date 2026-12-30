@@ -21,7 +21,7 @@
 
 @layer base {
   body {
-    @apply bg-cream font-sans text-graphite antialiased;
+    @apply min-h-dvh bg-cream font-sans text-graphite antialiased;
   }
   h1,
   h2,

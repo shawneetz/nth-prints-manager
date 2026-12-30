@@ -5,7 +5,7 @@
 "use client";
 import Link from "next/link";
 import { useTransition } from "react";
-import { SiteHeader } from "@/components/site";
+import { MessageLink, SiteFooter, SiteHeader } from "@/components/site";
 
 /**
  * retry comes from next.js and loads the page data again
@@ -19,7 +19,8 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
       <main className="mx-auto max-w-xl px-5 py-10">
         <h1 className="text-3xl">Something went wrong on our side</h1>
         <p className="mt-4">
-          Please try again in a few minutes. If it still does not work, message us in our chat.
+          Please try again in a few minutes. If it still does not work,{" "}
+          <MessageLink>message us</MessageLink>.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button className="btn" disabled={isRetrying} onClick={() => startRetrying(retry)}>
@@ -30,6 +31,7 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
           </Link>
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

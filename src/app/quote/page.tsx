@@ -3,7 +3,7 @@
  */
 
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/site";
+import { SiteFooter, SiteHeader } from "@/components/site";
 import { getProducts } from "@/lib/cache";
 import { today } from "@/lib/format";
 import { QuoteForm } from "./quote-form";
@@ -26,6 +26,7 @@ export default async function QuotePage({
       <main className="mx-auto max-w-xl px-5 pb-20 pt-4">
         <QuoteForm product={pickedProduct?.name ?? ""} minDate={today()} />
       </main>
+      <SiteFooter />
     </>
   );
 }
