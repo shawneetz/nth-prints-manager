@@ -37,7 +37,7 @@ The server checks the role on every page and action, and turning off a manager w
 
 ## Filaments
 
-The list starts with PLA and PETG from Bambu Lab, SUNLU, eSUN and ELEGOO, copied once from their stores on 30 December 2026. Nothing is ticked at first. Packs and spool sizes with the same colors are left out. Colors marked "approx." were read from a photo or picked by name. The list is separate from the filament prices in Settings.
+The list starts with PLA and PETG from Bambu Lab, SUNLU, eSUN, ELEGOO and Polymaker, copied once from their stores on 30 December 2026. Nothing is ticked at first. Packs and spool sizes with the same colors are left out. Colors marked "approx." were read from a photo or picked by name. The list is separate from the filament prices in Settings.
 
 ## How an order moves
 
