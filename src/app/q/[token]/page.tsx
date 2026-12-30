@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
-import { CLIENT_STEPS, clientProgress, type OrderSummary } from "@/lib/orders";
+import { CLIENT_STEPS, clientProgress, isPaymentOnHold, type OrderSummary } from "@/lib/orders";
 import { roundToCents } from "@/lib/pricing";
 import type { Quote } from "@/lib/quotes";
 import { getSettings } from "@/lib/settings";
@@ -23,14 +23,17 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
   const { token } = await params;
   const [order] = await sql<OrderSummary[]>`select * from order_summary where token = ${token}`;
   if (!order) notFound();
+  // shows the latest quote, or the approved one after delivery because that is what they owe
   const [[quote], settings] = await Promise.all([
-    sql<Quote[]>`select * from quotes where order_id = ${order.id} order by version desc limit 1`,
+    sql<Quote[]>`select * from quotes where order_id = ${order.id}
+      order by (${order.stage === "delivered"} and status = 'approved') desc, version desc limit 1`,
     getSettings(),
   ]);
   const isCancelled = order.stage === "cancelled";
   const isExpired = quote?.status === "sent" && !!quote.valid_until && quote.valid_until < today();
   const isOpen =
     quote?.status === "sent" && !isExpired && !isCancelled && order.stage !== "delivered";
+  const paymentOnHold = isPaymentOnHold(order);
   const completedSteps = clientProgress(order);
   const downPaymentLeft = roundToCents(Math.max(0, order.required_dp - order.paid));
 
@@ -145,7 +148,23 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
         )}
         {isOpen && <Respond token={token} quoteId={quote.id} />}
 
-        {order.quote_id && !isCancelled && order.balance > 0 && (
+        {paymentOnHold && (
+          <section className="card" aria-labelledby="pay">
+            <h2 id="pay" className="text-lg">
+              No payment needed yet
+            </h2>
+            <p className="mt-3">
+              {isOpen
+                ? "Approve the new quote first. The amount to pay will show here after."
+                : "Please wait for your new quote. The amount to pay will show here once you approve it."}
+            </p>
+            {order.paid > 0 && (
+              <p className="mt-3 text-sm text-muted">Paid so far: {formatPeso(order.paid)}.</p>
+            )}
+          </section>
+        )}
+
+        {order.quote_id && !isCancelled && !paymentOnHold && order.balance > 0 && (
           <section className="card" aria-labelledby="pay">
             <h2 id="pay" className="text-lg">
               {downPaymentLeft > 0

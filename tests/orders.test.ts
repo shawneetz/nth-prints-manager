@@ -1,9 +1,9 @@
 /**
- * checks the next step, print blockers and client progress
+ * checks the next step, print blockers, client progress and payment hold
  */
 
 import { expect, test } from "vitest";
-import { clientProgress, nextAction, printBlockers } from "../src/lib/orders";
+import { clientProgress, isPaymentOnHold, nextAction, printBlockers } from "../src/lib/orders";
 
 const newOrder = {
   stage: "preparing",
@@ -45,4 +45,14 @@ test("client progress", () => {
   expect(clientProgress(approved)).toBe(1);
   expect(clientProgress({ ...approved, paid: 50 })).toBe(2);
   expect(clientProgress({ ...approved, stage: "quality_check" })).toBe(3);
+});
+test("holds payment while a newer quote replaces the approved one", () => {
+  expect(isPaymentOnHold(approved)).toBe(false);
+  expect(isPaymentOnHold({ ...approved, latest_quote_status: "sent" })).toBe(true);
+  expect(isPaymentOnHold({ ...approved, latest_quote_status: "changes_requested" })).toBe(true);
+  // a new quote cannot be approved after delivery, so the approved one still counts
+  expect(isPaymentOnHold({ ...approved, latest_quote_status: "sent", stage: "delivered" })).toBe(
+    false,
+  );
+  expect(isPaymentOnHold({ ...newOrder, latest_quote_status: "sent" })).toBe(false);
 });

@@ -125,3 +125,13 @@ export function clientProgress(order: Facts) {
   if (!order.quote_id) return 0;
   return order.paid >= order.required_dp ? 2 : 1;
 }
+
+/**
+ * true while a newer quote is waiting to replace the approved one
+ * the approved amount may change, so the client should not pay it yet
+ */
+export const isPaymentOnHold = (order: Pick<Facts, "stage" | "quote_id" | "latest_quote_status">) =>
+  order.quote_id !== null &&
+  order.latest_quote_status !== "approved" &&
+  order.stage !== "delivered" &&
+  order.stage !== "cancelled";
