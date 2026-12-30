@@ -3,9 +3,11 @@
  * a route handler is used because server actions have a small upload limit
  */
 
+import { after } from "next/server";
 import { z } from "zod";
 import { underLimit } from "@/lib/cache";
 import { sql } from "@/lib/db";
+import { notifyNewRequest } from "@/lib/discord";
 import { today } from "@/lib/format";
 import { getExtension, saveFile, UPLOAD_TYPES } from "@/lib/storage";
 
@@ -83,6 +85,8 @@ export async function POST(request: Request) {
       savedFiles.push({ name: file.name.slice(0, 150), path: await saveFile("uploads", file) });
     const fields = parsed.data;
     await sql`insert into requests ${sql({ ...fields, needed_by: fields.needed_by || null, files: sql.json(savedFiles) })}`;
+    // runs after the reply, so the client does not wait for discord
+    after(() => notifyNewRequest({ ...fields, needed_by: fields.needed_by || null }));
     return Response.json({ ok: true });
   } catch (error) {
     console.error("Quote request failed:", error);

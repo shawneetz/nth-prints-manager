@@ -57,6 +57,12 @@ The list starts with PLA and PETG from Bambu Lab, SUNLU, eSUN, ELEGOO and Polyma
 - **Prices below 1.6× cost** need a deliberate tick before the quote is saved.
 - Quotes expire after 7 days. Settings changes never alter quotes already sent.
 
+## Team updates on Discord
+
+Optional, turned on by `DISCORD_WEBHOOK_URL`. The app posts to a private channel when a request arrives and when a client approves or asks for changes. From 8 AM Philippine time it also posts one list for the day: new requests, quotes expiring today and orders waiting for the team. Nothing is posted on a day with nothing to do.
+
+Messages leave out client names, contacts and what clients write. If Discord is down, the client's action still works and that message is lost, except the daily list, which is tried again every 10 minutes.
+
 ## Pricing
 
 Same formulas as the sheet, tested against the sheet's own results:

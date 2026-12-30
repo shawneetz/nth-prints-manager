@@ -4,8 +4,10 @@
 
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { underLimit } from "@/lib/cache";
 import { sql } from "@/lib/db";
+import { notifyQuoteAnswer } from "@/lib/discord";
 import { today } from "@/lib/format";
 import { approveQuote } from "@/lib/quotes";
 
@@ -33,6 +35,7 @@ async function findOpenQuote(token: string, quoteId: number) {
 export async function clientApprove(token: string, quoteId: number): Promise<Result> {
   const quote = await findOpenQuote(token, quoteId);
   if (!quote || !(await approveQuote(quote.order_id, quote.id, "client link"))) return STALE;
+  after(() => notifyQuoteAnswer(quote.id, "approved"));
   revalidatePath(`/q/${token}`);
   return {};
 }
@@ -56,6 +59,7 @@ export async function clientRequestChanges(
   const updatedQuotes =
     await sql`update quotes set status = 'changes_requested', client_message = ${trimmedMessage} where id = ${quote.id} and status = 'sent' returning id`;
   if (!updatedQuotes.length) return STALE;
+  after(() => notifyQuoteAnswer(quote.id, "changes_requested"));
   revalidatePath(`/q/${token}`);
   return {};
 }
