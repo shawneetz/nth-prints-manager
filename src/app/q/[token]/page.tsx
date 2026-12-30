@@ -4,7 +4,7 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
+import { ChangeTag, OptionList } from "@/components/option-list";
 import { MessageLink, SiteFooter, SiteHeader } from "@/components/site";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
@@ -13,16 +13,6 @@ import { compareItems, roundToCents } from "@/lib/pricing";
 import type { Quote } from "@/lib/quotes";
 import { getSettings } from "@/lib/settings";
 import { Respond } from "./respond";
-
-/**
- * marks what is different from the previous quote
- */
-const ChangeTag = ({ children }: { children: string }) => (
-  <>
-    {" "}
-    <span className="tag bg-mint !py-0.5 text-mint-ink">{children}</span>
-  </>
-);
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -151,19 +141,7 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
                         {formatPeso(roundToCents(item.quantity * item.unitPrice))}
                       </span>
                     </div>
-                    {!!item.options?.length && (
-                      <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-1.5 text-sm">
-                        {item.options.map((option, optionIndex) => (
-                          <Fragment key={optionIndex}>
-                            <dt className="break-words text-muted">{option.label}</dt>
-                            <dd className="min-w-0 break-words font-medium">
-                              {option.value}
-                              {changedOptions.includes(option) && <ChangeTag>changed</ChangeTag>}
-                            </dd>
-                          </Fragment>
-                        ))}
-                      </dl>
-                    )}
+                    <OptionList options={item.options} changedOptions={changedOptions} />
                   </li>
                 );
               })}

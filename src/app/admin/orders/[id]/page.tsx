@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyLink } from "@/components/copy-link";
+import { OptionList } from "@/components/option-list";
 import { requireStaff } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
@@ -62,6 +63,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   ]);
   if (!order) notFound();
   const latestQuote = quotes[0];
+  const approvedQuote = quotes.find((quote) => quote.status === "approved");
   const blockers = printBlockers(order);
   const isPrintingLocked = !order.can_print && ["preparing", "cancelled"].includes(order.stage);
   const clientLink = `${process.env.PUBLIC_URL ?? "http://localhost:3000"}/q/${order.token}`;
@@ -267,6 +269,29 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <h2 className="mb-3 text-lg">Production and delivery</h2>
             {isPrintingLocked && (
               <p className="error mb-4">Printing is locked. Still needed: {blockers.join(", ")}.</p>
+            )}
+            {/* only the approved items, so nobody prints from a quote that can still change */}
+            {approvedQuote && (
+              <div className="mb-5">
+                <h3 className="text-sm">
+                  What to make <span className="spec">V{approvedQuote.version}</span>
+                </h3>
+                {latestQuote.id !== approvedQuote.id && (
+                  <p className="error mt-2">
+                    V{latestQuote.version} is not approved yet, so these details may change.
+                  </p>
+                )}
+                <ul className="mt-1 divide-y-2 divide-cream">
+                  {approvedQuote.items.map((item, itemIndex) => (
+                    <li key={itemIndex} className="py-3">
+                      <p className="break-words font-semibold">
+                        {item.quantity} × {item.product}
+                      </p>
+                      <OptionList options={item.options} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <ActionForm
               key={`${order.stage}-${order.design}-${order.can_print}`}
