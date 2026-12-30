@@ -4,14 +4,25 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { MessageLink, SiteFooter, SiteHeader } from "@/components/site";
 import { sql } from "@/lib/db";
 import { formatDate, formatPeso, today } from "@/lib/format";
 import { CLIENT_STEPS, clientProgress, isPaymentOnHold, type OrderSummary } from "@/lib/orders";
-import { roundToCents } from "@/lib/pricing";
+import { compareItems, roundToCents } from "@/lib/pricing";
 import type { Quote } from "@/lib/quotes";
 import { getSettings } from "@/lib/settings";
 import { Respond } from "./respond";
+
+/**
+ * marks what is different from the previous quote
+ */
+const ChangeTag = ({ children }: { children: string }) => (
+  <>
+    {" "}
+    <span className="tag bg-mint !py-0.5 text-mint-ink">{children}</span>
+  </>
+);
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -29,6 +40,12 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
       order by (${order.stage === "delivered"} and status = 'approved') desc, version desc limit 1`,
     getSettings(),
   ]);
+  // the version before this one, used to mark what changed
+  const [previousQuote] = quote
+    ? await sql<Pick<Quote, "items">[]>`select items from quotes
+        where order_id = ${order.id} and version < ${quote.version} order by version desc limit 1`
+    : [];
+  const itemChanges = compareItems(quote?.items ?? [], previousQuote?.items ?? []);
   const isCancelled = order.stage === "cancelled";
   const isExpired = quote?.status === "sent" && !!quote.valid_until && quote.valid_until < today();
   const isOpen =
@@ -117,19 +134,39 @@ export default async function ClientOrder({ params }: { params: Promise<{ token:
               Quote <span className="spec">V{quote.version}</span>
             </h2>
             <ul className="mt-4 divide-y-2 divide-cream">
-              {quote.items.map((item, itemIndex) => (
-                <li key={itemIndex} className="flex justify-between gap-4 py-3">
-                  <span>
-                    {item.product}
-                    <span className="block text-sm text-muted">
-                      {item.quantity} × {formatPeso(item.unitPrice)}
-                    </span>
-                  </span>
-                  <span className="font-semibold">
-                    {formatPeso(roundToCents(item.quantity * item.unitPrice))}
-                  </span>
-                </li>
-              ))}
+              {quote.items.map((item, itemIndex) => {
+                const { isNew, isPriceChanged, changedOptions } = itemChanges[itemIndex];
+                return (
+                  <li key={itemIndex} className="py-3">
+                    <div className="flex justify-between gap-4">
+                      <span className="min-w-0 break-words">
+                        {item.product}
+                        {isNew && <ChangeTag>new</ChangeTag>}
+                        <span className="block text-sm text-muted">
+                          {item.quantity} × {formatPeso(item.unitPrice)}
+                          {isPriceChanged && <ChangeTag>changed</ChangeTag>}
+                        </span>
+                      </span>
+                      <span className="font-semibold">
+                        {formatPeso(roundToCents(item.quantity * item.unitPrice))}
+                      </span>
+                    </div>
+                    {!!item.options?.length && (
+                      <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-1.5 text-sm">
+                        {item.options.map((option, optionIndex) => (
+                          <Fragment key={optionIndex}>
+                            <dt className="break-words text-muted">{option.label}</dt>
+                            <dd className="min-w-0 break-words font-medium">
+                              {option.value}
+                              {changedOptions.includes(option) && <ChangeTag>changed</ChangeTag>}
+                            </dd>
+                          </Fragment>
+                        ))}
+                      </dl>
+                    )}
+                  </li>
+                );
+              })}
               {quote.extra_charge > 0 && (
                 <li className="flex justify-between py-3">
                   <span>Finishing and extras</span>

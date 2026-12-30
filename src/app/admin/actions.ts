@@ -165,6 +165,14 @@ const QuoteItemForm = z.object({
   filament: textField(50),
   orderType: textField(50),
   unitPrice: z.number().min(0).max(9_999_999),
+  options: z
+    .array(
+      z.object({
+        label: textField(40).min(1, "Name every customization line."),
+        value: textField(500).min(1, "Fill in every customization line."),
+      }),
+    )
+    .max(12, "Use up to 12 customization lines per item."),
 });
 
 /**

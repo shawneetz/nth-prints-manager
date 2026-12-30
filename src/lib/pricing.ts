@@ -20,7 +20,13 @@ export type Settings = {
 };
 
 /**
+ * one customization line the client sees, like Colour and Mint
+ */
+export type ItemOption = { label: string; value: string };
+
+/**
  * one product line typed in the quote builder, all values are per piece
+ * options is missing in quotes made before customization was added
  */
 export type ItemInput = {
   product: string;
@@ -30,6 +36,7 @@ export type ItemInput = {
   filament: string;
   orderType: string;
   unitPrice: number;
+  options?: ItemOption[];
 };
 /**
  * item with its cost saved, so later rate changes do not affect old quotes
@@ -90,4 +97,34 @@ export function calculateQuoteTotals(
     items.reduce((total, item) => total + item.baseCost * item.quantity, 0) + packagingCost,
   );
   return { amount, cost, net: roundToCents(amount - cost) };
+}
+
+type ComparedItem = Pick<ItemInput, "product" | "quantity" | "unitPrice" | "options">;
+
+/**
+ * finds what is different from the previous quote, one result per item
+ * items are matched by name, repeated names are matched in order
+ */
+export function compareItems(items: ComparedItem[], previousItems: ComparedItem[]) {
+  const unmatchedItems = [...previousItems];
+  return items.map((item) => {
+    const matchIndex = unmatchedItems.findIndex((other) => other.product === item.product);
+    const previous = matchIndex >= 0 ? unmatchedItems.splice(matchIndex, 1)[0] : undefined;
+    const previousOptions = previous?.options ?? [];
+    return {
+      isNew: previousItems.length > 0 && !previous,
+      isPriceChanged:
+        !!previous &&
+        (previous.quantity !== item.quantity || previous.unitPrice !== item.unitPrice),
+      // nothing is marked when the previous quote had no customization to compare with
+      changedOptions: previousOptions.length
+        ? (item.options ?? []).filter(
+            (option) =>
+              !previousOptions.some(
+                (other) => other.label === option.label && other.value === option.value,
+              ),
+          )
+        : [],
+    };
+  });
 }

@@ -43,8 +43,8 @@ The list starts with PLA and PETG from Bambu Lab, SUNLU, eSUN, ELEGOO and Polyma
 
 1. A request arrives from the form, or a partner adds a chat order.
 2. A partner accepts it. The client and the order are created, or an existing client is reused.
-3. The partner enters hours and grams. The app shows cost, suggested price and net income.
-4. The partner sends the private link in chat. The client approves, or asks for changes, which leads to V2.
+3. The partner enters hours and grams, and adds customization such as colour, size and names. The app shows cost, suggested price and net income.
+4. The partner sends the private link in chat. The client sees the customization under each item and approves, or asks for changes, which leads to V2. The page marks what changed.
 5. The client pays the down payment. A partner checks that it arrived and records it.
 6. Once the design is approved, printing unlocks.
 7. Printing, finishing, quality check, ready, delivered, then any balance is collected.

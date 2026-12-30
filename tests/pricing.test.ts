@@ -1,5 +1,5 @@
 /**
- * checks the pricing formulas
+ * checks the pricing formulas and the changes between quotes
  */
 
 import { expect, test } from "vitest";
@@ -8,6 +8,8 @@ import {
   isBelowFloor,
   calculateQuoteTotals,
   calculateSuggestedPrice,
+  compareItems,
+  type ItemOption,
   type Settings,
 } from "../src/lib/pricing";
 
@@ -62,4 +64,41 @@ test("totals match sheet row 9", () => {
     baseCost: 544.5,
   };
   expect(calculateQuoteTotals([item], 0, 50)).toEqual({ amount: 897, cost: 594.5, net: 302.5 });
+});
+test("marks only what differs from the last quote", () => {
+  const item = (product: string, options?: ItemOption[], changes = {}) => ({
+    product,
+    quantity: 1,
+    unitPrice: 90,
+    options,
+    ...changes,
+  });
+  const mint = { label: "Colour", value: "Mint" };
+  const small = { label: "Size", value: "6 cm" };
+  const blue = { label: "Colour", value: "Blue" };
+
+  // the first quote has nothing to compare with
+  expect(compareItems([item("Keychain", [mint])], [])).toEqual([
+    { isNew: false, isPriceChanged: false, changedOptions: [] },
+  ]);
+  expect(
+    compareItems([item("Keychain", [small, blue])], [item("Keychain", [mint, small])]),
+  ).toEqual([{ isNew: false, isPriceChanged: false, changedOptions: [blue] }]);
+  // quotes made before customization existed
+  expect(compareItems([item("Keychain", [mint])], [item("Keychain")])[0].changedOptions).toEqual(
+    [],
+  );
+  expect(compareItems([item("Keychain", [], { quantity: 2 })], [item("Keychain")])[0]).toEqual({
+    isNew: false,
+    isPriceChanged: true,
+    changedOptions: [],
+  });
+  // items with the same name are matched in order, extra ones are new
+  const [first, second, third] = compareItems(
+    [item("Box", [mint]), item("Box", [blue]), item("Box", [small])],
+    [item("Box", [mint]), item("Box", [mint])],
+  );
+  expect(first.changedOptions).toEqual([]);
+  expect(second.changedOptions).toEqual([blue]);
+  expect(third.isNew).toBe(true);
 });

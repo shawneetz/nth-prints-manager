@@ -17,6 +17,16 @@ import {
 import { sendQuote } from "../../actions";
 
 /**
+ * common customization lines, offered as buttons
+ */
+const SUGGESTED_OPTIONS = ["Colour", "Size", "Name or text", "Style", "Material"];
+type OptionRow = { key: number; label: string; value: string };
+/**
+ * key for a line added to a list, always higher than the ones in use
+ */
+const nextKey = (rows: { key: number }[]) => Math.max(-1, ...rows.map((row) => row.key)) + 1;
+
+/**
  * form values stay as text while typing
  */
 type Row = {
@@ -28,9 +38,11 @@ type Row = {
   filament: string;
   orderType: string;
   unitPrice: string;
+  options: OptionRow[];
 };
 /**
  * changes the typed text into numbers
+ * customization lines left empty are not saved
  */
 const toInput = (row: Row): ItemInput => ({
   product: row.product,
@@ -40,7 +52,80 @@ const toInput = (row: Row): ItemInput => ({
   hours: Number(row.hours),
   grams: Number(row.grams),
   unitPrice: Number(row.unitPrice),
+  options: row.options
+    .filter((option) => option.value.trim())
+    .map(({ label, value }) => ({ label, value })),
 });
+
+/**
+ * customization lines of one item, shown to the client under the item name
+ */
+function OptionFields({
+  options,
+  onChange,
+}: {
+  options: OptionRow[];
+  onChange: (options: OptionRow[]) => void;
+}) {
+  const updateOption = (key: number, changes: Partial<OptionRow>) =>
+    onChange(options.map((option) => (option.key === key ? { ...option, ...changes } : option)));
+  const addOption = (label: string) =>
+    onChange([...options, { key: nextKey(options), label, value: "" }]);
+  const unusedSuggestions = SUGGESTED_OPTIONS.filter(
+    (label) => !options.some((option) => option.label === label),
+  );
+  return (
+    <div className="mt-4" role="group" aria-label="Customization">
+      <p className="label">
+        Customization <span className="hint">client sees this</span>
+      </p>
+      {options.length > 0 && (
+        <ul className="mb-3 space-y-2">
+          {options.map((option) => (
+            <li key={option.key} className="flex items-center gap-2">
+              <input
+                aria-label="Customization name"
+                placeholder="Name"
+                maxLength={40}
+                value={option.label}
+                onChange={(event) => updateOption(option.key, { label: event.target.value })}
+                className="field !w-2/5 !text-sm"
+              />
+              <input
+                aria-label={option.label || "Customization value"}
+                autoFocus={!option.value && !!option.label}
+                maxLength={500}
+                value={option.value}
+                onChange={(event) => updateOption(option.key, { value: event.target.value })}
+                className="field min-w-0 flex-1 !text-sm"
+              />
+              <button
+                type="button"
+                aria-label={`Remove ${option.label || "customization"}`}
+                className="min-h-11 shrink-0 px-2 text-sm underline"
+                onClick={() => onChange(options.filter((other) => other.key !== option.key))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {[...unusedSuggestions, "Other"].map((label) => (
+          <button
+            key={label}
+            type="button"
+            className="min-h-11 rounded-full border-2 border-graphite/40 px-4 text-sm font-semibold hover:bg-cream"
+            onClick={() => addOption(label === "Other" ? "" : label)}
+          >
+            + {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * starts from the last quote when there is one
@@ -75,6 +160,7 @@ export function QuoteBuilder({
     filament: Object.keys(settings.filaments)[0],
     orderType: "We design",
     unitPrice: "",
+    options: [],
   });
   const [rows, setRows] = useState<Row[]>(() =>
     start.length
@@ -87,6 +173,7 @@ export function QuoteBuilder({
           hours: String(item.hours),
           grams: String(item.grams),
           unitPrice: String(item.unitPrice),
+          options: (item.options ?? []).map((option, optionKey) => ({ key: optionKey, ...option })),
         }))
       : [blank(0, name)],
   );
@@ -177,6 +264,10 @@ export function QuoteBuilder({
                 </label>
                 {numberField("unitPrice", "Price each (₱)")}
               </div>
+              <OptionFields
+                options={row.options}
+                onChange={(options) => updateRow(row.key, { options })}
+              />
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                 {item.baseCost > 0 && (
                   <>
@@ -212,7 +303,7 @@ export function QuoteBuilder({
         <button
           type="button"
           className="btn-quiet"
-          onClick={() => setRows([...rows, blank(Math.max(...rows.map((row) => row.key)) + 1)])}
+          onClick={() => setRows([...rows, blank(nextKey(rows))])}
         >
           Add item
         </button>
